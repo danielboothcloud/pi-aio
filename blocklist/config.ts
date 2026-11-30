@@ -335,7 +335,7 @@ export function evaluateBlocklist(
 		if (!segmented.ok) {
 			failClosed ??= {
 				...hitFor(rule, { unsegmentable: segmented.reason }),
-				reason: `Blocked by aio blocklist: the command could not be checked against command-mode rules (${segmented.reason}); simplify it so each command is visible`,
+				reason: `Blocked by aio blocklist: the command could not be checked against command-mode rules (${segmented.reason}); simplify it so each command is visible: write each program name in full, not in a variable. Do not move the command into a script file or another interpreter to avoid this check; if it must run as written, ask the user to run it`,
 			};
 			continue;
 		}

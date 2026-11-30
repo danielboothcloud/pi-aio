@@ -149,6 +149,9 @@ test("command hits name the matched segment; fail-closed hits explain why", () =
 	assert.equal(closed.segment, undefined);
 	assert.match(closed.unsegmentable ?? "", /pipe or redirect/);
 	assert.match(closed.reason, /^Blocked by aio blocklist: the command could not be checked/);
+	// The agent is told not to work around the check.
+	assert.match(closed.reason, /Do not move the command into a script file or another interpreter/);
+	assert.match(closed.reason, /ask the user to run it/);
 });
 
 test("command matching stays case-insensitive and matches `full` too", () => {
