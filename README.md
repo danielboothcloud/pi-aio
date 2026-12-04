@@ -3,6 +3,7 @@
 Combined Pi extension with **recipes** (`--recipe`/`/recipe`), a **minimalist editor
 frame**, structured **`ask_user_question`** dialogs, a **`/pick`** code picker,
 **`/init`** AGENTS.md bootstrap, a **`/commit`** commit helper, **`/effort`** thinking control, generic **subagent delegation**,
+**background shell tasks** (`background` tool, `/bg`),
 configurable **`web_search`** and **`fetch_content`**, **`!` bash shortcuts**,
 **Shift+Tab** permission modes, opt-in **`/style`** interaction styles, enhanced
 built-in output with FFF-backed search, **rtk** shell-command rewriting, and
@@ -855,6 +856,34 @@ changes.
 
 Do not load standalone `pi-subagents` alongside AIO because both packages
 register a tool named `subagent`.
+
+## Background shell tasks — `background` tool, `/bg`
+
+The agent can run a shell command in the background and keep working. Use it
+for dev servers, watchers, and slow builds or test runs.
+
+```text
+background({ action: "start", command: "npm run dev" })   → Started bg-1 (pid 4123)
+background({ action: "output", id: "bg-1" })              → output since the last read
+background({ action: "output", id: "bg-1", wait: 60 })    → wait up to 60s for exit
+background({ action: "list" })
+background({ action: "stop", id: "bg-1" })
+```
+
+- `start` accepts an optional `timeout` in seconds. A command that ends within
+  0.5 s reports its result directly, like `bash`.
+- When a task exits on its own, the agent gets a message with the exit code
+  and the output tail. This message starts a new turn if the agent is idle.
+- `start` uses the same gates as `bash`: the hard blocklist and the permission
+  mode (approval in default mode, read-only commands only in ask/plan).
+  rtk and hypa do not rewrite background commands, so output stays raw.
+- Output stays in memory (512 KB per task, ANSI codes removed). Up to 10 tasks
+  can run at the same time. Nothing is written to disk.
+- All tasks stop when the session ends. Subagent children do not get the tool.
+- A `⚙ N bg` pill shows the number of running tasks.
+- `/bg` lists tasks and lets you show output or stop a task.
+  `/bg output <id>` and `/bg stop <id|all>` do the same directly. If you stop
+  a task, the agent learns about it at its next turn.
 
 ## Automatic session names
 

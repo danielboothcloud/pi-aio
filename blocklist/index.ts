@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { isShellTool } from "../permission-modes/utils.js";
+import { shellCommandOf } from "../permission-modes/utils.js";
 import {
 	blocklistSourceLabel,
 	checkBlocklist,
@@ -52,12 +52,11 @@ export function registerBlocklist(pi: ExtensionAPI): void {
 	// ---- tool_call gate: hard-block shell tools in every permission mode ----
 
 	pi.on("tool_call", async (event, ctx) => {
-		if (!isShellTool(event.toolName)) return undefined;
+		const command = shellCommandOf(event.toolName, event.input);
+		if (command === undefined) return undefined;
 		if (event.toolCallId.startsWith(CURSOR_REPLAY_TOOL_CALL_PREFIX)) {
 			return undefined;
 		}
-		const command = "command" in event.input ? event.input.command : undefined;
-		if (typeof command !== "string") return undefined;
 		const hit = checkBlocklist(command, ctx.cwd);
 		if (!hit) return undefined;
 		return { block: true, reason: blockReason(hit, command) };

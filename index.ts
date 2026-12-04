@@ -15,6 +15,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerAdvisor } from "./advisor/index.js";
 import registerAskUserQuestion from "./ask-user-question/index.js";
 import { registerAstGrep } from "./ast-grep/index.js";
+import { registerBackground } from "./background/index.js";
 import { registerBlocklist } from "./blocklist/index.js";
 import { registerBrowserSearch } from "./browser-search/index.js";
 import { registerCopyWidget } from "./copy-widget/index.js";
@@ -84,6 +85,9 @@ export default async function aio(pi: ExtensionAPI): Promise<void> {
 	// they register after it so their per-turn instruction follows the mode's.
 	registerStyles(pi);
 	registerSubagents(pi);
+	// Background shell tasks: `start` is gated as a shell surface by the
+	// blocklist and permission modes (shellCommandOf), not by registration order.
+	registerBackground(pi);
 	registerUserBash(pi);
 	registerRtk(pi);
 	// Hypa compliments rtk: it registers after rtk so commands rtk already

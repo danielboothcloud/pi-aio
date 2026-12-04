@@ -65,6 +65,8 @@ export interface FrameMetadata {
 	recipe?: { icon: string; label: string; role: string };
 	/** Side-question state, contributed by btw; present only while a /btw call is in flight. */
 	btw?: { icon: string; label: string; role: string };
+	/** Running background task count, contributed by background; absent when none run. */
+	background?: { icon: string; label: string; role: string };
 	/** Provider quota line, contributed by status-line (pre-joined text + theme role). */
 	quota?: { text: string; role: string };
 	/** Codex 5h/week remaining windows, from the frame's own poller. */
@@ -99,6 +101,11 @@ const COLORS = {
 	contextError: "bold red",
 	cwd: "bold cyan",
 } as const;
+
+const CONTEXT_TIER_COLORS: Record<string, string> = {
+	error: COLORS.contextError,
+	warning: COLORS.contextWarning,
+};
 
 function clampLines(lines: string[], width: number): string[] {
 	return lines.map((line) => truncateToWidth(line, Math.max(0, width), ""));
@@ -185,12 +192,7 @@ function renderTopLeft(
 	if (metadata.contextPercent !== undefined && Number.isFinite(metadata.contextPercent)) {
 		const percent = Math.round(Math.max(0, Math.min(999, metadata.contextPercent)));
 		const tier = contextColorTier(percent, style.contextThresholds);
-		const color =
-			tier === "error"
-				? COLORS.contextError
-				: tier === "warning"
-					? COLORS.contextWarning
-					: COLORS.contextNormal;
+		const color = CONTEXT_TIER_COLORS[tier] ?? COLORS.contextNormal;
 		parts.push(
 			renderThemeStyle(
 				uiTheme,
@@ -218,6 +220,10 @@ function renderTopLeft(
 	const btw = metadata.btw;
 	if (btw) {
 		parts.push(safeThemeFg(uiTheme, btw.role, `${btw.icon} ${btw.label}`));
+	}
+	const background = metadata.background;
+	if (background) {
+		parts.push(safeThemeFg(uiTheme, background.role, `${background.icon} ${background.label}`));
 	}
 	// The session name renders bottom-left after the branch (branch · name).
 	return joinStyled(parts, muted(" · "));

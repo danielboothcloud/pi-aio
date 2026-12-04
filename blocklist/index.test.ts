@@ -159,7 +159,44 @@ for (const mode of ["default", "ask", "plan", "auto"] as const) {
 		assert.match(String(result.reason), /Blocked by aio blocklist/);
 		assert.deepEqual(harness.selectPrompts, [], "the hard block must preempt approval");
 	});
+
+	test(`tool_call: background start cannot bypass the hard blocklist in ${mode}`, async () => {
+		writeGlobal({ enabled: true, entries: ["python3"] });
+		const harness = makeHarness({ selections: ["Allow"] });
+		await harness.setMode(mode);
+		const result = await harness.runToolCall("background", { action: "start", command: "python3 server.py" });
+		assert.equal(result?.block, true);
+		assert.match(String(result.reason), /Blocked by aio blocklist/);
+		assert.deepEqual(harness.selectPrompts, [], "the hard block must preempt approval");
+	});
 }
+
+test("tool_call: background start asks in default mode and is read-only in plan mode", async () => {
+	writeGlobal({ enabled: true, entries: [] });
+	const harness = makeHarness({ selections: ["Block"] });
+	await harness.setMode("default");
+	const asked = await harness.runToolCall("background", { action: "start", command: "npm run dev" });
+	assert.equal(asked?.block, true);
+	assert.match(harness.selectPrompts[0] ?? "", /Allow background "npm run dev"/);
+
+	await harness.setMode("plan");
+	const blocked = await harness.runToolCall("background", { action: "start", command: "npm run dev" });
+	assert.equal(blocked?.block, true);
+	assert.match(String(blocked.reason), /read-only commands only/);
+	assert.equal(await harness.runToolCall("background", { action: "start", command: "ls" }), undefined);
+});
+
+test("tool_call: background output/list/stop run nothing and pass every gate", async () => {
+	writeGlobal({ enabled: true, entries: ["bg-1"] });
+	for (const mode of ["default", "plan"] as const) {
+		const harness = makeHarness();
+		await harness.setMode(mode);
+		for (const action of ["output", "list", "stop"]) {
+			assert.equal(await harness.runToolCall("background", { action, id: "bg-1" }), undefined);
+		}
+		assert.deepEqual(harness.selectPrompts, []);
+	}
+});
 
 test("tool_call: blocklist wins over the permission gate even in ask mode", async () => {
 	// "ls -la" is on the permission gate's read-only allowlist, so in ask mode

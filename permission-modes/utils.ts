@@ -51,9 +51,23 @@ export const SAFE_PATTERNS: RegExp[] = [
 	/^\s*(node|python(?:\d+(?:\.\d+)?)?)\s+--version\s*$/,
 ];
 
+/** Tool that starts background shell tasks (background/index.ts). */
+export const BACKGROUND_SHELL_TOOL = "background";
+
 /** AIO shell execution surfaces must share the same permission/blocklist gates. */
 export function isShellTool(toolName: string): boolean {
-	return toolName === "bash" || toolName === "hypa_shell";
+	return toolName === "bash" || toolName === "hypa_shell" || toolName === BACKGROUND_SHELL_TOOL;
+}
+
+/**
+ * The command a shell tool call would execute, or undefined when the call runs
+ * nothing (non-shell tool, or a background output/list/stop action).
+ */
+export function shellCommandOf(toolName: string, input: unknown): string | undefined {
+	if (!isShellTool(toolName)) return undefined;
+	const fields = (input ?? {}) as Record<string, unknown>;
+	if (toolName === BACKGROUND_SHELL_TOOL && fields.action !== "start") return undefined;
+	return String(fields.command ?? "");
 }
 
 export function isSafeCommand(command: string): boolean {

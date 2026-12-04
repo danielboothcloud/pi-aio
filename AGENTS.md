@@ -243,8 +243,9 @@ generated `dist/` tree without changing the package contract.
   tools, gates nothing, and registers FIRST.
 - `pretty-tools/` overrides `read`, `bash`, `ls`, `find`, and `grep`;
   `diff-tools/` owns `write`, `edit`, and `apply_patch`; `permission-modes/`
-  gates agent mutations. `bash` and `hypa_shell` share permission and hard
-  blocklist checks (`isShellTool`); never gate only one shell surface. The shell
+  gates agent mutations. `bash`, `hypa_shell`, and `background` (action=start)
+  share permission and hard blocklist checks (`shellCommandOf` in
+  `permission-modes/utils.ts`); never gate only one shell surface. The shell
   read-only allowlist is deliberately conservative: scripts, compound commands,
   execution-capable wrappers, and helper-capable Git diff/log/show require
   approval in default mode and are blocked in ask/plan. Auto stays permissive
@@ -260,6 +261,24 @@ generated `dist/` tree without changing the package contract.
   approvals are in-memory only and cleared on session_start/shutdown. The
   outside prompt keeps the approval dialog's three-row layout (middle option
   maps to `allowScope`). Shell tools are not covered by this guard.
+- `background/` owns the `background` tool (start | output | list | stop) and
+  the user-only `/bg` command: agent shell commands that keep running while
+  the agent works. `manager.ts` spawns each task as a detached process group
+  (Pi's `getShellConfig`, stdin ignored, child and pipes `unref`ed so a task
+  never keeps a headless pi alive) with an in-memory 512 KB output buffer
+  (ANSI stripped at read time) and a per-task read cursor; max 10 running,
+  30 finished kept, nothing on disk. Stop = SIGTERM to the group, SIGKILL
+  after 2s; a process `exit` hook SIGKILLs live groups. `start` waits 0.5s so
+  instant exits report in the tool result (a failed exit throws). A natural
+  exit or `timeout` sends an `aio-background-exit` steer message with the
+  output tail and `triggerTurn: true`; a `/bg` user stop sends it without
+  waking the agent; agent stops, `output wait=N` exits, and shutdown send
+  nothing. rtk/hypa rewrite only `bash`, so background commands stay raw.
+  Status: `background` frame metadata pill when the frame probe succeeds,
+  else an `aio-background` footer status. `/bg` output views are
+  `aio-background-output` custom entries (never in context) and never move
+  the agent's read cursor. session_shutdown stops all tasks. Subagent
+  children register nothing.
 - `blocklist/` is the hard blocklist: `config.ts` loads the global, project, and
   active-recipe tiers (union). Entries default to `match: "text"` (the
   historical whole-text test, which must stay byte-for-byte unchanged); a

@@ -40,8 +40,8 @@ import {
 import {
 	extractTodoItems,
 	isSafeCommand,
-	isShellTool,
 	markCompletedSteps,
+	shellCommandOf,
 	type TodoItem,
 } from "./utils.js";
 
@@ -118,8 +118,8 @@ function getCursorReplayMutation(
 	input: Record<string, unknown>,
 ): string | undefined {
 	if (FILE_MUTATION_TOOLS.has(tool)) return tool;
-	if (isShellTool(tool)) {
-		const command = String(input.command ?? "");
+	const command = shellCommandOf(tool, input);
+	if (command !== undefined) {
 		return isSafeCommand(command) ? undefined : "shell command";
 	}
 	if (tool !== "cursor") return undefined;
@@ -630,8 +630,8 @@ After finishing each step, include a [DONE:n] tag in your response.`;
 					reason: `${label} mode: ${tool} disabled. Switch modes to make changes.`,
 				};
 			}
-			if (isShellTool(tool)) {
-				const cmd = String(input.command ?? "");
+			const cmd = shellCommandOf(tool, input);
+			if (cmd !== undefined) {
 				if (!isSafeCommand(cmd)) {
 					return {
 						block: true,
@@ -673,8 +673,8 @@ After finishing each step, include a [DONE:n] tag in your response.`;
 			return undefined;
 		}
 
-		if (isShellTool(tool)) {
-			const cmd = String(input.command ?? "");
+		const cmd = shellCommandOf(tool, input);
+		if (cmd !== undefined) {
 			if (isSafeCommand(cmd)) return undefined; // read-only: allow
 			if (!ctx.hasUI) {
 				return { block: true, reason: `${tool} blocked: no UI to confirm.` };
