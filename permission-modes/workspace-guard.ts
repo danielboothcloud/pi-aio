@@ -6,7 +6,8 @@
 // an absolute path, `../sibling`, `~/…`, or a symlink inside the workspace
 // that points out of it — requires manual approval in EVERY mode, auto
 // included. Without a UI to ask (print/JSON runs, subagent children) such a
-// mutation is blocked.
+// mutation is blocked. The system temp folders (/tmp, /private/tmp) are
+// always allowed, like the workspace.
 //
 // Paths are resolved the way Pi's file tools resolve them (leading `@`
 // stripped, `~` expanded, relative to the cwd) and then canonicalized through
@@ -33,6 +34,11 @@ export const WORKSPACE_GUARDED_TOOLS: ReadonlySet<string> = new Set([
 
 /** Same set Pi's path normalizer folds to a plain space. */
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+
+/** Temp folders every session may write, canonicalized like targets. */
+export const TEMP_ROOTS: readonly string[] = [
+	...new Set(["/tmp", "/private/tmp"].map((root) => canonicalPath(root))),
+];
 
 /** One mutation target that falls outside the workspace. */
 export interface OutsideTarget {
@@ -102,8 +108,8 @@ export function isWithin(root: string, target: string): boolean {
 }
 
 /**
- * Targets of a mutation that fall outside `cwd` and every `allowedRoots`
- * entry. Relative paths are checked against both the session cwd and the
+ * Targets of a mutation that fall outside `cwd`, every `allowedRoots` entry,
+ * and every `alwaysAllowedRoots` entry (the temp folders by default). Relative paths are checked against both the session cwd and the
  * process cwd (the base Pi's file tools actually use); outside either one
  * counts as outside.
  */
@@ -113,9 +119,10 @@ export function findOutsideTargets(
 	cwd: string,
 	allowedRoots: Iterable<string> = [],
 	processCwd: string = process.cwd(),
+	alwaysAllowedRoots: readonly string[] = TEMP_ROOTS,
 ): OutsideTarget[] {
 	if (!WORKSPACE_GUARDED_TOOLS.has(tool)) return [];
-	const roots = [canonicalPath(cwd), ...allowedRoots];
+	const roots = [canonicalPath(cwd), ...allowedRoots, ...alwaysAllowedRoots];
 	const bases = [...new Set([resolve(cwd), resolve(processCwd)])];
 	const outside: OutsideTarget[] = [];
 	const seen = new Set<string>();

@@ -253,7 +253,10 @@ generated `dist/` tree without changing the package contract.
   cross feature boundaries. `permission-modes/workspace-guard.ts` makes
   edit/write/apply_patch targets outside `ctx.cwd` (and its subdirectories)
   require manual approval in default AND auto, blocked without UI (so
-  subagent children cannot write outside their cwd). Targets come from the same
+  subagent children cannot write outside their cwd). The temp folders
+  (`TEMP_ROOTS`: `/tmp`, `/private/tmp`, canonicalized) are always allowed,
+  like the cwd; tests pass `alwaysAllowedRoots: []` because `os.tmpdir()` is
+  `/tmp` on Linux. Targets come from the same
   parser the tools use (`resolveApplyPatchChanges`), resolve like Pi's
   `resolveToCwd`, are canonicalized via the nearest existing realpath
   (symlinks), and relative paths are checked against both `ctx.cwd` and

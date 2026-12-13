@@ -10,6 +10,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { registerPermissionModes } from "./index.ts";
+import { TEMP_ROOTS } from "./workspace-guard.ts";
 import { getPermissionModeAccess, setPermissionModeAccess, setRecipePermissionMode } from "./mode-access.ts";
 
 type EventHandler = (event: any, ctx: ExtensionContext) => Promise<any>;
@@ -544,10 +545,16 @@ function makeWorkspace() {
 	};
 }
 
-async function guardHarness(mode: "default" | "auto", selections: string[], cwd: string) {
+async function guardHarness(
+	mode: "default" | "auto",
+	selections: string[],
+	cwd: string,
+	alwaysAllowedRoots: readonly string[] = [],
+) {
 	const harness = makeHarness({ selections });
 	Object.assign(harness.ctx, { cwd });
-	registerPermissionModes(harness.pi);
+	// NOTE: os.tmpdir() is /tmp on Linux, so tests opt out of the temp-folder allowance.
+	registerPermissionModes(harness.pi, process.argv, { alwaysAllowedRoots });
 	if (mode === "auto") await harness.commands.get("auto")?.handler("", harness.ctx);
 	const call = async (toolName: string, input: Record<string, unknown>) => {
 		for (const handler of harness.handlers.get("tool_call") ?? []) {
@@ -628,6 +635,20 @@ test("outside edits are blocked without a UI (print mode, subagent children)", a
 		assert.equal(result?.block, true);
 		assert.match(result.reason, /no UI to approve it/);
 		assert.equal(await h.call("edit", { path: "src/a.ts" }), undefined);
+	} finally {
+		ws.cleanup();
+	}
+});
+
+test("temp folders are always allowed by default, even without a UI", async () => {
+	const ws = makeWorkspace();
+	try {
+		const h = await guardHarness("auto", [], ws.cwd, TEMP_ROOTS);
+		Object.assign(h.ctx, { hasUI: false });
+		assert.equal(await h.call("write", { path: "/tmp/aio-guard/a.ts", content: "" }), undefined);
+		assert.equal(await h.call("edit", { path: "/private/tmp/b.ts" }), undefined);
+		assert.equal(h.selectPrompts.length, 0);
+		assert.equal((await h.call("write", { path: "/etc/aio-guard.txt", content: "" }))?.block, true);
 	} finally {
 		ws.cleanup();
 	}

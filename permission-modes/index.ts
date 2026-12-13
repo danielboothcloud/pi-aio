@@ -36,6 +36,7 @@ import {
 	approvalScopes,
 	findOutsideTargets,
 	type OutsideTarget,
+	TEMP_ROOTS,
 } from "./workspace-guard.js";
 import {
 	extractTodoItems,
@@ -187,7 +188,17 @@ function normalizeModeFlag(value: unknown): Mode {
 
 // ---------- Extension factory ----------
 
-export function registerPermissionModes(pi: ExtensionAPI, argv: string[] = process.argv): void {
+export interface PermissionModesOptions {
+	/** Folders the workspace guard always allows; defaults to the temp folders. */
+	alwaysAllowedRoots?: readonly string[];
+}
+
+export function registerPermissionModes(
+	pi: ExtensionAPI,
+	argv: string[] = process.argv,
+	options: PermissionModesOptions = {},
+): void {
+	const alwaysAllowedRoots = options.alwaysAllowedRoots ?? TEMP_ROOTS;
 	// ---- Closure state ----
 	let currentMode: Mode = "default";
 	let toolsBeforePassiveMode: string[] | undefined;
@@ -646,7 +657,14 @@ After finishing each step, include a [DONE:n] tag in your response.`;
 		// human in default AND auto mode (ask/plan already blocked them above).
 		if (FILE_MUTATION_TOOLS.has(tool)) {
 			const cwd = ctx.cwd ?? process.cwd();
-			const outside = findOutsideTargets(tool, input, cwd, sessionAllowedRoots);
+			const outside = findOutsideTargets(
+				tool,
+				input,
+				cwd,
+				sessionAllowedRoots,
+				process.cwd(),
+				alwaysAllowedRoots,
+			);
 			if (outside.length > 0) {
 				return approveOutsideWorkspace(ctx, tool, input, cwd, outside);
 			}
@@ -777,13 +795,13 @@ Do NOT attempt to make changes — just plan. Prefer a read-only look (file, log
 		} else if (currentMode === "auto") {
 			body = `[AUTO MODE ACTIVE]
 All tool calls (edit, write, apply_patch, bash, hypa_shell) are auto-approved — no permission prompts.
-Exception: edit, write, and apply_patch on files outside the working directory (and its subdirectories) still require manual user approval; keep changes inside it unless the task needs otherwise.
+Exception: edit, write, and apply_patch on files outside the working directory (and its subdirectories) and the temp folders (/tmp, /private/tmp) still require manual user approval; keep changes inside them unless the task needs otherwise.
 No approval prompts are needed for tool calls. Still ask the user when the request itself is ambiguous.
 When a cheap check (test, command, log) would answer a question, run it rather than speculating.
 If a todo list is active, toggle each finished step with the todo tool before continuing.`;
 		} else {
 			body = `[DEFAULT MODE ACTIVE]
-- edit, write, and apply_patch tools require per-call user approval (files outside the working directory get a separate outside-directory approval)
+- edit, write, and apply_patch tools require per-call user approval (files outside the working directory and the temp folders /tmp, /private/tmp get a separate outside-directory approval)
 - bash and hypa_shell commands outside the simple read-only allowlist require per-call user approval
 - Python/Node scripts, compound commands, and execution-capable wrappers require approval too; never use them to bypass edit/write approval
 - simple read-only shell commands and reads (read/grep/find/ls) pass through without prompting

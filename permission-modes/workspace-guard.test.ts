@@ -10,6 +10,7 @@ import {
 	isWithin,
 	mutationTargetPaths,
 	resolveToolPath,
+	TEMP_ROOTS,
 } from "./workspace-guard.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aio-workspace-guard-")));
@@ -25,7 +26,8 @@ symlinkSync(join(root, "src"), join(root, "link-in"));
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 function outside(tool: string, input: Record<string, unknown>, allowed: string[] = []) {
-	return findOutsideTargets(tool, input, root, allowed, root).map((target) => target.resolved);
+	// NOTE: os.tmpdir() is /tmp on Linux, so these fixtures opt out of the temp allowance.
+	return findOutsideTargets(tool, input, root, allowed, root, []).map((target) => target.resolved);
 }
 
 test("paths inside the working directory and its subdirectories are allowed", () => {
@@ -78,8 +80,30 @@ test("allowed roots and the process cwd base are honored", () => {
 	assert.deepEqual(outside("write", { path: join(sibling, "a.ts") }, [sibling]), []);
 	// A relative path is checked against both the session cwd and the base the
 	// tools actually resolve against; outside either one is outside.
-	const targets = findOutsideTargets("edit", { path: "a.ts" }, root, [], sibling);
+	const targets = findOutsideTargets("edit", { path: "a.ts" }, root, [], sibling, []);
 	assert.deepEqual(targets.map((target) => target.resolved), [join(sibling, "a.ts")]);
+});
+
+test("the temp folders are always allowed by default", () => {
+	const allowed = (path: string) => findOutsideTargets("write", { path }, root, [], root);
+	for (const path of ["/tmp/a.txt", "/tmp/deep/new/b.ts", "/private/tmp/c.txt", "/tmp"]) {
+		assert.deepEqual(allowed(path), [], path);
+	}
+	assert.equal(allowed("/etc/hosts").length, 1);
+	assert.equal(allowed("/tmpfoo/a.txt").length, 1);
+	assert.equal(allowed("/tmp/../etc/hosts").length, 1);
+	assert.ok(TEMP_ROOTS.includes(canonicalPath("/tmp")));
+});
+
+test("a symlink inside a temp folder cannot smuggle a write out", () => {
+	const dir = realpathSync(mkdtempSync(join("/tmp", "aio-workspace-guard-link-")));
+	try {
+		symlinkSync("/etc", join(dir, "out"));
+		const targets = findOutsideTargets("write", { path: join(dir, "out", "x.ts") }, root, [], root);
+		assert.deepEqual(targets.map((target) => target.resolved), [canonicalPath("/etc/x.ts")]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("non-file tools and empty paths are ignored", () => {
