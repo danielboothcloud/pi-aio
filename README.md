@@ -845,8 +845,10 @@ work you intend to authorize, and explicitly assign read-only tasks when
 needed. Hard blocklists still apply in children. Child sessions never receive
 the `subagent` tool, so nested delegation is unavailable.
 
-AIO launches child sessions through `pi` on `PATH`. Wrappers and custom
-installations can set `AIO_SUBAGENT_PI_BINARY` to an alternate Pi executable.
+AIO starts child sessions with the same agent that you started: Pi, PiG,
+Pi-Bolt, or another Pi build. That agent does not have to be on `PATH`. AIO uses
+`pi` on `PATH` only when it cannot start the current agent again, for example in
+an SDK application. To use a different executable, set `AIO_SUBAGENT_PI_BINARY`.
 
 This intentionally reduced runtime does not include chains, dynamic fanout,
 agent-driven resume/steer, scheduling, acceptance gates, persistent agent

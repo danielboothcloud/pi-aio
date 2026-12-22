@@ -441,11 +441,15 @@ generated `dist/` tree without changing the package contract.
   `-ne -e <aio> -e <parent -e…>`; otherwise the child omits `-ne` and loads
   the same configured packages plus the parent's `-e` entries.
   `enforceChildExtensions` guarantees aio is listed whenever `-ne` is passed.
-  `AIO_SUBAGENT_EXTRA_EXTENSIONS` can only add. The child binary is
-  `AIO_SUBAGENT_PI_BINARY`, else `$PIG_HARNESS_BINARY` under PiG (children
-  use PiG and its config like the parent; its JSON stream is Pi's), else
-  `pi`. The child env drops PiG's per-cell `PIG_EXT_*`/`PIG_HARNESS_*`
-  wiring. Children always run in
+  `AIO_SUBAGENT_EXTRA_EXTENSIONS` can only add. Children run on the host
+  that runs the parent (`host.ts`): `AIO_SUBAGENT_PI_BINARY`, else
+  `$PIG_HARNESS_BINARY` under PiG (its JSON stream is Pi's), else
+  `process.execPath` for a compiled build (Pi-Bolt, Pi's binary), else
+  `process.execPath` plus the CLI script when that script's package has
+  `piConfig` (npm Pi and forks; `rpc-entry` maps to `cli`). Only an SDK
+  embedder or a host removed from disk falls back to `pi` on `PATH`, which
+  may be absent or a different agent. The child env drops PiG's per-cell
+  `PIG_EXT_*`/`PIG_HARNESS_*` wiring. Children always run in
   `auto` permission mode whatever the parent's mode (they are headless, so
   any other mode blocks every edit and non-read-only command): the runner
   passes `--permission-mode auto` and permission-modes pins `auto` under

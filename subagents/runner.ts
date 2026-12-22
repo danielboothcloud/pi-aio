@@ -19,6 +19,7 @@ import {
 	resetActivityForAttempt,
 } from "./activity.js";
 import { findAgent } from "./agents.js";
+import { resolveHostCommand } from "./host.js";
 import {
 	appendTranscriptLog,
 	applyTranscriptEvent,
@@ -33,7 +34,6 @@ import {
 	resolveChildExtensionLaunch,
 } from "./extensions.js";
 import { childSessionOwner, claimChildSession, createRun, getRun } from "./registry.js";
-import { pigHarnessBinary } from "../recipes/pig-host.js";
 import { ADVISOR_ENV, ADVISOR_TOOL_NAME } from "../advisor/config.js";
 import { loadSavedTranscript } from "./saved-transcript.js";
 import {
@@ -403,7 +403,10 @@ export function buildSpawnSpec(input: {
 		});
 	}
 
-	const args = [...(input.deps?.piArgsPrefix ?? []), "--mode", "json", "-p"];
+	const host = input.deps?.piBinary
+		? { command: input.deps.piBinary, args: input.deps.piArgsPrefix ?? [] }
+		: resolveHostCommand();
+	const args = [...host.args, "--mode", "json", "-p"];
 	// Mirror the parent's extension set: provider/auth extensions (e.g. an
 	// OAuth request shaper) must load in the child or its requests differ.
 	const extensionLaunch = childExtensionLaunch(input.parent);
@@ -487,7 +490,7 @@ export function buildSpawnSpec(input: {
 	}
 
 	return {
-		command: input.deps?.piBinary ?? childAgentBinary(),
+		command: host.command,
 		args,
 		cwd: input.workspace?.childCwd ?? input.parent.cwd,
 		env: {
@@ -509,17 +512,6 @@ export function buildSpawnSpec(input: {
 		sessionDir: childDir,
 		requestedSessionFile,
 	};
-}
-
-/**
- * The agent binary a child runs: an explicit `AIO_SUBAGENT_PI_BINARY`, else
- * the `pig` binary when AIO runs inside PiG (children then use PiG and its
- * config like the parent), else `pi` from PATH.
- */
-export function childAgentBinary(
-	env: Record<string, string | undefined> = process.env,
-): string {
-	return env.AIO_SUBAGENT_PI_BINARY?.trim() || pigHarnessBinary(env) || "pi";
 }
 
 /**

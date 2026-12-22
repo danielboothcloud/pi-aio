@@ -165,7 +165,7 @@ export function cliArgsFromArgv(argv: string[]): string[] {
 }
 
 /** Retain real script entry points for Node/Bun, never Bun's embedded path. */
-function relaunchEntryArgs(argv: string[]): string[] {
+export function relaunchEntryArgs(argv: string[]): string[] {
 	const entry = argv[1];
 	if (!entry || /(?:^|[\\/])(?:\$bunfs|~BUN)[\\/]/i.test(entry)) return [];
 	return [entry];
