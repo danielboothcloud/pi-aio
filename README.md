@@ -898,6 +898,10 @@ left alone; there is no bulk backfill. Use Pi's `/name` to choose your own title
 Naming is best-effort: failures, timeouts, or closing the session before the
 request finishes leave it unnamed rather than interrupting your work.
 
+The terminal title (and so the terminal tab) starts with the project:
+`seeker · BMAD 3.6 build`. In a subfolder of a repository it shows
+`repo/folder`, outside a repository `parent/folder`, and an unnamed session shows only the project.
+
 ## `!` bash shortcuts
 
 Pi runs shell commands when your prompt starts with `!`:

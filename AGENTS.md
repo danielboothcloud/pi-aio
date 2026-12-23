@@ -661,6 +661,10 @@ generated `dist/` tree without changing the package contract.
   or backfill. Existing/resumed/reloaded/forked sessions and manual names are
   preserved. Shutdown aborts work; session identity and name are rechecked
   before applying a late result. Subagent children register nothing.
+  `terminal-title.ts` sets the terminal title to `<project> · <session name>`
+  (repository name, plus the folder when deeper; `parent/folder` outside one). Pi rewrites its own title
+  after `session_start` and renames, so it repaints on a short bounded
+  schedule. TUI only; inert under Orca, which parses its own title format.
 - `session-nav/` owns `/rewind`, `/sessions`, and the `--sessions` flag:
   friendlier replacements for pi's checkpoint and resume menus. Double-Esc
   on an idle, empty editor opens `/rewind`: only the user's prompts are

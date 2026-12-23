@@ -41,6 +41,7 @@ import { registerBtw } from "./btw/index.js";
 import { registerHandoff } from "./handoff/index.js";
 import { registerCommit } from "./git-commit/index.js";
 import { registerSessionNaming } from "./session-naming/index.js";
+import { registerTerminalTitle } from "./session-naming/terminal-title.js";
 import { registerSessionNav } from "./session-nav/index.js";
 import { registerSlashTypos } from "./slash-typos/index.js";
 import { registerNotifications } from "./notifications/index.js";
@@ -133,6 +134,7 @@ export default async function aio(pi: ExtensionAPI): Promise<void> {
 	// gating, no editor surface.
 	registerCommit(pi);
 	registerSessionNaming(pi);
+	registerTerminalTitle(pi);
 	// Human-only desktop observer; stays inert in child/headless processes.
 	registerNotifications(pi);
 	// Yaml hooks last for agent tool-hook composition. Explicit user !/!!
